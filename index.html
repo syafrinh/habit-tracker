@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#22c55e" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Habit Tracker</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #22c55e;
+      --accent-fg: #ffffff;
+      --danger: #ef4444;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-2: #334155;
+        --border: #334155;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      padding: 16px 16px 96px;
+    }
+
+    .hidden { display: none !important; }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      min-height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      padding: 0 12px;
+      transition: transform 0.08s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-weight: 600;
+      width: 100%;
+    }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"] {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+    input:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Setup & Auth screens */
+    .center-screen {
+      min-height: calc(100dvh - 32px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .notice {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      font-size: 0.9rem;
+    }
+    .notice.error {
+      background: rgba(239, 68, 68, 0.14);
+      color: var(--danger);
+    }
+    .notice.success {
+      background: rgba(34, 197, 94, 0.14);
+      color: #16a34a;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .tabs button.active {
+      background: var(--surface);
+      font-weight: 600;
+      box-shadow: var(--shadow);
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .date-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 0;
+      text-transform: capitalize;
+    }
+    .topbar-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0;
+      width: 44px;
+      height: 44px;
+      font-size: 1.15rem;
+    }
+    .icon-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .progress-wrap {
+      margin-bottom: 18px;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+    .progress-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+      width: 0%;
+    }
+
+    /* Habit cards */
+    .habit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .habit-card {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .habit-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .habit-info {
+      flex: 1;
+      min-width: 0;
+      justify-content: flex-start;
+      text-align: left;
+      padding: 4px 6px;
+      gap: 10px;
+    }
+    .habit-emoji {
+      font-size: 1.45rem;
+      flex-shrink: 0;
+    }
+    .habit-text {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .habit-name {
+      font-weight: 650;
+      font-size: 1rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .habit-streak {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .check-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: var(--surface-2);
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+    .check-btn.done {
+      border-color: transparent;
+      color: #ffffff;
+    }
+    .reorder-controls {
+      display: flex;
+      gap: 4px;
+    }
+    .reorder-controls button {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      background: var(--surface-2);
+    }
+
+    /* 7-day strip */
+    .week-strip {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .day-cell {
+      min-height: 44px;
+      min-width: 0;
+      padding: 4px 2px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .day-cell.today {
+      border-color: var(--border);
+      font-weight: 700;
+      color: var(--text);
+    }
+    .day-cell.done {
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .day-cell.unscheduled {
+      opacity: 0.35;
+    }
+    .day-num {
+      font-size: 0.82rem;
+      line-height: 1;
+    }
+
+    details.unscheduled-section {
+      margin-top: 18px;
+    }
+    details.unscheduled-section summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 10px 4px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--muted);
+    }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      right: max(16px, calc(50% - 304px));
+      bottom: max(20px, env(safe-area-inset-bottom, 20px));
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-size: 1.75rem;
+      font-weight: 500;
+      box-shadow: 0 8px 20px rgba(34, 197, 94, 0.35);
+      z-index: 20;
+    }
+
+    /* Modals & Sheets */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 40;
+      padding: 0;
+    }
+    @media (min-width: 640px) {
+      .backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+    .sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (min-width: 640px) {
+      .sheet { border-radius: 20px; }
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sheet-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .form-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .emoji-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .emoji-pick {
+      background: var(--surface-2);
+      min-width: 44px;
+      height: 44px;
+      padding: 0;
+      font-size: 1.25rem;
+    }
+    .swatch-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .swatch {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      padding: 0;
+      border: 3px solid transparent;
+    }
+    .swatch.selected {
+      border-color: var(--text);
+    }
+    .weekday-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .day-chip {
+      background: var(--surface-2);
+      min-width: 0;
+      padding: 0 4px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .day-chip.selected {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Stats & Heatmap */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .stat-box {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-val {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .stat-lbl {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .cal-head {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .cal-cell {
+      min-height: 44px;
+      min-width: 0;
+      padding: 0;
+      border-radius: 10px;
+      background: var(--surface-2);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .cal-cell.empty {
+      background: transparent;
+      pointer-events: none;
+    }
+    .cal-cell.done {
+      color: #ffffff;
+    }
+    .cal-cell.unscheduled {
+      opacity: 0.35;
+    }
+    .cal-cell.future {
+      opacity: 0.35;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .row-actions > * { flex: 1; }
+
+    .archived-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border-radius: 12px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 88px;
+      transform: translateX(-50%);
+      background: var(--text);
+      color: var(--bg);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      z-index: 60;
+      max-width: calc(100% - 32px);
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- Setup Screen -->
+    <section id="setup-screen" class="center-screen hidden">
+      <div class="card auth-card">
+        <div class="brand">
+          <div class="brand-badge">✅</div>
+          <span>Habit Tracker</span>
+        </div>
+        <h2 style="margin:0;font-size:1.15rem;">Konfigurasi Supabase belum diisi</h2>
+        <p class="muted" style="margin:0;">
+          Isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di file <code>config.js</code>, lalu jalankan <code>supabase/schema.sql</code> di SQL Editor Supabase.
+        </p>
+      </div>
+    </section>
+
+    <!-- Auth Screen -->
+    <section id="auth-screen" class="center-screen hidden">
+      <form id="auth-form" class="card auth-card">
+        <div class="brand">
+          <div class="brand-badge">✅</div>
+          <span>Habit Tracker</span>
+        </div>
+        <div class="tabs">
+          <button type="button" id="tab-login" class="active">Masuk</button>
+          <button type="button" id="tab-signup">Daftar</button>
+        </div>
+        <div id="auth-msg" class="notice hidden"></div>
+        <div class="form-group">
+          <label class="form-label" for="auth-email">Email</label>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="nama@email.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="auth-password">Password</label>
+          <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="Minimal 6 karakter">
+        </div>
+        <button type="submit" id="auth-submit" class="btn-primary">Masuk</button>
+      </form>
+    </section>
+
+    <!-- Main Dashboard -->
+    <section id="main-screen" class="hidden">
+      <header class="topbar">
+        <div>
+          <h1 id="today-title" class="date-title">Hari ini</h1>
+          <div id="sync-status" class="muted">Sinkronisasi aktif</div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="reorder-btn" class="icon-btn" title="Atur urutan" aria-label="Atur urutan">⇅</button>
+          <button type="button" id="menu-btn" class="icon-btn" title="Menu" aria-label="Menu">☰</button>
+        </div>
+      </header>
+
+      <div class="card progress-wrap">
+        <div class="progress-meta">
+          <span>Progres hari ini</span>
+          <span id="progress-text">0/0 selesai</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="habit-list" class="habit-list"></div>
+
+      <details id="unscheduled-wrap" class="unscheduled-section hidden">
+        <summary>Tidak dijadwalkan hari ini (<span id="unscheduled-count">0</span>)</summary>
+        <div id="unscheduled-list" class="habit-list"></div>
+      </details>
+
+      <button type="button" id="add-btn" class="fab" title="Tambah habit" aria-label="Tambah habit">+</button>
+    </section>
+  </main>
+
+  <!-- Detail Sheet -->
+  <div id="detail-backdrop" class="backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 id="detail-title" class="sheet-title">Detail</h2>
+        <button type="button" id="detail-close" class="icon-btn" aria-label="Tutup">✕</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div id="stat-current" class="stat-val">0</div>
+          <div class="stat-lbl">Streak saat ini</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-best" class="stat-val">0</div>
+          <div class="stat-lbl">Streak terbaik</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-rate" class="stat-val">0%</div>
+          <div class="stat-lbl">30 hari</div>
+        </div>
+      </div>
+      <div class="cal-nav">
+        <button type="button" id="cal-prev" class="btn-secondary" aria-label="Bulan sebelumnya">‹</button>
+        <span id="cal-month-label">Bulan</span>
+        <button type="button" id="cal-next" class="btn-secondary" aria-label="Bulan berikutnya">›</button>
+      </div>
+      <div id="cal-grid" class="cal-grid"></div>
+      <div class="row-actions">
+        <button type="button" id="detail-edit" class="btn-secondary">Edit</button>
+        <button type="button" id="detail-archive" class="btn-danger">Arsipkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div id="edit-backdrop" class="backdrop hidden" role="dialog" aria-modal="true">
+    <form id="edit-form" class="sheet">
+      <div class="sheet-header">
+        <h2 id="edit-title" class="sheet-title">Habit Baru</h2>
+        <button type="button" id="edit-close" class="icon-btn" aria-label="Tutup">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="habit-name-input">Nama habit</label>
+        <input id="habit-name-input" type="text" maxlength="60" required placeholder="Misal: Olahraga 20 menit">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="habit-emoji-input">Emoji</label>
+        <input id="habit-emoji-input" type="text" maxlength="8" value="✅">
+        <div id="emoji-picks" class="emoji-row"></div>
+      </div>
+      <div class="form-group">
+        <span class="form-label">Warna</span>
+        <div id="color-picks" class="swatch-row"></div>
+      </div>
+      <div class="form-group">
+        <span class="form-label">Jadwal hari</span>
+        <div id="weekday-picks" class="weekday-row"></div>
+      </div>
+      <button type="submit" id="edit-save" class="btn-primary">Simpan</button>
+    </form>
+  </div>
+
+  <!-- Menu Sheet -->
+  <div id="menu-backdrop" class="backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 class="sheet-title">Akun &amp; Arsip</h2>
+        <button type="button" id="menu-close" class="icon-btn" aria-label="Tutup">✕</button>
+      </div>
+      <div class="notice">
+        Masuk sebagai <strong id="account-email">-</strong>
+      </div>
+      <div class="form-group">
+        <span class="form-label">Habit diarsipkan</span>
+        <div id="archived-list" class="habit-list"></div>
+      </div>
+      <button type="button" id="logout-btn" class="btn-danger">Keluar</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <script src="./logic.js"></script>
+  <script>
+    (function () {
+      const L = window.HabitLogic;
+      const cfg = window.HT_CONFIG || {};
+      const EMOJI_PRESETS = ['✅', '💧', '🏃', '📚', '🧘', '💪', '🛌', '🥗'];
+      const COLOR_PRESETS = ['#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#eab308', '#14b8a6'];
+      const WEEKDAYS = [
+        { label: 'Sen', day: 1 },
+        { label: 'Sel', day: 2 },
+        { label: 'Rab', day: 3 },
+        { label: 'Kam', day: 4 },
+        { label: 'Jum', day: 5 },
+        { label: 'Sab', day: 6 },
+        { label: 'Min', day: 0 }
+      ];
+      const SHORT_DAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        supabase: null,
+        user: null,
+        habits: [],
+        doneMap: new Map(),
+        reorderMode: false,
+        authMode: 'login',
+        lastRenderDay: L.dayKey(new Date()),
+        detailHabitId: null,
+        calYear: new Date().getFullYear(),
+        calMonth: new Date().getMonth(),
+        editingHabitId: null,
+        formColor: COLOR_PRESETS[0],
+        formDays: new Set([0, 1, 2, 3, 4, 5, 6]),
+        realtimeChannel: null,
+        refetchTimer: null,
+        toastTimer: null
+      };
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      function showToast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      function showScreen(name) {
+        $('setup-screen').classList.toggle('hidden', name !== 'setup');
+        $('auth-screen').classList.toggle('hidden', name !== 'auth');
+        $('main-screen').classList.toggle('hidden', name !== 'main');
+      }
+
+      function isConfigured() {
+        return Boolean(
+          cfg.SUPABASE_URL &&
+          cfg.SUPABASE_ANON_KEY &&
+          cfg.SUPABASE_URL !== 'PASTE_URL' &&
+          cfg.SUPABASE_ANON_KEY !== 'PASTE_KEY'
+        );
+      }
+
+      function translateAuthError(err) {
+        const msg = (err && err.message ? err.message : String(err || '')).toLowerCase();
+        if (msg.includes('invalid login credentials')) return 'Email atau password salah.';
+        if (msg.includes('email not confirmed')) return 'Email belum dikonfirmasi. Cek kotak masukmu.';
+        if (msg.includes('user already registered')) return 'Email ini sudah terdaftar. Silakan masuk.';
+        if (msg.includes('password should be at least')) return 'Password minimal 6 karakter.';
+        if (msg.includes('rate limit')) return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+        return 'Terjadi kesalahan: ' + (err && err.message ? err.message : 'coba lagi.');
+      }
+
+      function setAuthMsg(text, kind) {
+        const el = $('auth-msg');
+        if (!text) {
+          el.classList.add('hidden');
+          el.textContent = '';
+          return;
+        }
+        el.textContent = text;
+        el.className = 'notice ' + (kind || '');
+      }
+
+      function setAuthMode(mode) {
+        state.authMode = mode;
+        $('tab-login').classList.toggle('active', mode === 'login');
+        $('tab-signup').classList.toggle('active', mode === 'signup');
+        $('auth-submit').textContent = mode === 'login' ? 'Masuk' : 'Daftar';
+        $('auth-password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+        setAuthMsg('');
+      }
+
+      function getDoneSet(habitId) {
+        if (!state.doneMap.has(habitId)) state.doneMap.set(habitId, new Set());
+        return state.doneMap.get(habitId);
+      }
+
+      async function fetchAllData() {
+        if (!state.supabase || !state.user) return;
+        const since = new Date();
+        since.setDate(since.getDate() - 400);
+        const sinceKey = L.dayKey(since);
+
+        const [habitsRes, checkinsRes] = await Promise.all([
+          state.supabase
+            .from('habits')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: true }),
+          state.supabase
+            .from('checkins')
+            .select('habit_id, day')
+            .gte('day', sinceKey)
+        ]);
+
+        if (habitsRes.error) {
+          showToast('Gagal memuat habit.');
+          return;
+        }
+        if (checkinsRes.error) {
+          showToast('Gagal memuat catatan check-in.');
+          return;
+        }
+
+        state.habits = habitsRes.data || [];
+        const nextMap = new Map();
+        for (const row of checkinsRes.data || []) {
+          if (!nextMap.has(row.habit_id)) nextMap.set(row.habit_id, new Set());
+          nextMap.get(row.habit_id).add(row.day);
+        }
+        state.doneMap = nextMap;
+        renderMain();
+        if (state.detailHabitId) renderDetail();
+        if (!$('menu-backdrop').classList.contains('hidden')) renderArchivedMenu();
+      }
+
+      function scheduleRefetch() {
+        clearTimeout(state.refetchTimer);
+        state.refetchTimer = setTimeout(() => {
+          fetchAllData();
+        }, 400);
+      }
+
+      function subscribeRealtime() {
+        if (state.realtimeChannel) {
+          state.supabase.removeChannel(state.realtimeChannel);
+        }
+        state.realtimeChannel = state.supabase
+          .channel('ht')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'habits' }, scheduleRefetch)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'checkins' }, scheduleRefetch)
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              $('sync-status').textContent = 'Sinkronisasi realtime aktif';
+            }
+          });
+      }
+
+      async function toggleCheckin(habitId, key) {
+        const set = getDoneSet(habitId);
+        const wasDone = set.has(key);
+
+        if (wasDone) set.delete(key);
+        else set.add(key);
+
+        renderMain();
+        if (state.detailHabitId === habitId) renderDetail();
+
+        let error = null;
+        if (wasDone) {
+          const res = await state.supabase
+            .from('checkins')
+            .delete()
+            .eq('habit_id', habitId)
+            .eq('day', key);
+          error = res.error;
+        } else {
+          const res = await state.supabase
+            .from('checkins')
+            .upsert({ habit_id: habitId, day: key }, { onConflict: 'habit_id,day' });
+          error = res.error;
+        }
+
+        if (error) {
+          if (wasDone) set.add(key);
+          else set.delete(key);
+          renderMain();
+          if (state.detailHabitId === habitId) renderDetail();
+          showToast('Gagal menyimpan perubahan.');
+        }
+      }
+
+      async function moveHabit(habitId, direction) {
+        const active = state.habits.filter((h) => !h.archived);
+        const idx = active.findIndex((h) => h.id === habitId);
+        const swapIdx = idx + direction;
+        if (idx < 0 || swapIdx < 0 || swapIdx >= active.length) return;
+
+        const copy = active.slice();
+        const [item] = copy.splice(idx, 1);
+        copy.splice(swapIdx, 0, item);
+
+        copy.forEach((h, i) => { h.sort_order = i; });
+        state.habits = copy.concat(state.habits.filter((h) => h.archived));
+        renderMain();
+
+        const updates = copy.map((h, i) =>
+          state.supabase.from('habits').update({ sort_order: i }).eq('id', h.id)
+        );
+        const results = await Promise.all(updates);
+        if (results.some((r) => r.error)) {
+          showToast('Gagal mengubah urutan.');
+          fetchAllData();
+        }
+      }
+
+      function createHabitCard(habit, today, last7, todayKey, idx, activeCount) {
+        const doneSet = getDoneSet(habit.id);
+        const isDoneToday = doneSet.has(todayKey);
+        const scheduledToday = L.isScheduled(habit, today);
+        const streak = L.currentStreak(habit, doneSet, today);
+
+        const card = document.createElement('div');
+        card.className = 'card habit-card';
+
+        const top = document.createElement('div');
+        top.className = 'habit-top';
+
+        const infoBtn = document.createElement('button');
+        infoBtn.type = 'button';
+        infoBtn.className = 'habit-info';
+        infoBtn.addEventListener('click', () => openDetail(habit.id));
+
+        const emojiSpan = document.createElement('span');
+        emojiSpan.className = 'habit-emoji';
+        emojiSpan.textContent = habit.emoji || '✅';
+
+        const textWrap = document.createElement('span');
+        textWrap.className = 'habit-text';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'habit-name';
+        nameSpan.textContent = habit.name;
+
+        const streakSpan = document.createElement('span');
+        streakSpan.className = 'habit-streak';
+        streakSpan.textContent = streak > 0 ? '🔥 ' + streak + ' hari beruntun' : 'Belum ada streak';
+
+        textWrap.append(nameSpan, streakSpan);
+        infoBtn.append(emojiSpan, textWrap);
+        top.appendChild(infoBtn);
+
+        if (state.reorderMode) {
+          const controls = document.createElement('div');
+          controls.className = 'reorder-controls';
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.textContent = '▲';
+          upBtn.disabled = idx === 0;
+          upBtn.setAttribute('aria-label', 'Geser ke atas');
+          upBtn.addEventListener('click', () => moveHabit(habit.id, -1));
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.textContent = '▼';
+          downBtn.disabled = idx === activeCount - 1;
+          downBtn.setAttribute('aria-label', 'Geser ke bawah');
+          downBtn.addEventListener('click', () => moveHabit(habit.id, 1));
+
+          controls.append(upBtn, downBtn);
+          top.appendChild(controls);
+        } else {
+          const checkBtn = document.createElement('button');
+          checkBtn.type = 'button';
+          checkBtn.className = 'check-btn' + (isDoneToday ? ' done' : '');
+          checkBtn.disabled = !scheduledToday;
+          checkBtn.setAttribute('aria-label', 'Tandai ' + habit.name + ' hari ini');
+          if (isDoneToday) {
+            checkBtn.style.backgroundColor = habit.color || '#22c55e';
+            checkBtn.textContent = '✓';
+          } else {
+            checkBtn.textContent = scheduledToday ? '' : '–';
+          }
+          checkBtn.addEventListener('click', () => toggleCheckin(habit.id, todayKey));
+          top.appendChild(checkBtn);
+        }
+
+        const strip = document.createElement('div');
+        strip.className = 'week-strip';
+        for (const d of last7) {
+          const k = L.dayKey(d);
+          const sched = L.isScheduled(habit, d);
+          const done = doneSet.has(k);
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'day-cell' + (done ? ' done' : '') + (!sched ? ' unscheduled' : '') + (k === todayKey ? ' today' : '');
+          cell.disabled = !sched;
+          if (done) cell.style.backgroundColor = habit.color || '#22c55e';
+
+          const lbl = document.createElement('span');
+          lbl.textContent = SHORT_DAY_LABELS[d.getDay()];
+          const num = document.createElement('span');
+          num.className = 'day-num';
+          num.textContent = String(d.getDate());
+
+          cell.append(lbl, num);
+          cell.addEventListener('click', () => toggleCheckin(habit.id, k));
+          strip.appendChild(cell);
+        }
+
+        card.append(top, strip);
+        return card;
+      }
+
+      function renderMain() {
+        const today = new Date();
+        const todayKey = L.dayKey(today);
+        state.lastRenderDay = todayKey;
+
+        $('today-title').textContent = today.toLocaleDateString('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long'
+        });
+
+        const active = state.habits.filter((h) => !h.archived);
+        const scheduledToday = active.filter((h) => L.isScheduled(h, today));
+        const unscheduledToday = active.filter((h) => !L.isScheduled(h, today));
+
+        const doneTodayCount = scheduledToday.filter((h) => getDoneSet(h.id).has(todayKey)).length;
+        const totalToday = scheduledToday.length;
+        $('progress-text').textContent = doneTodayCount + '/' + totalToday + ' selesai';
+        $('progress-fill').style.width = totalToday === 0 ? '0%' : Math.round((doneTodayCount / totalToday) * 100) + '%';
+
+        const last7 = L.lastNDays(7, today);
+        const listEl = $('habit-list');
+        listEl.innerHTML = '';
+
+        if (active.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'card empty-state';
+          empty.textContent = 'Belum ada habit. Ketuk tombol + untuk mulai melacak kebiasaanmu.';
+          listEl.appendChild(empty);
+        } else {
+          const displayMain = state.reorderMode ? active : scheduledToday;
+          if (displayMain.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'card empty-state';
+            empty.textContent = 'Tidak ada habit yang dijadwalkan hari ini.';
+            listEl.appendChild(empty);
+          } else {
+            displayMain.forEach((h) => {
+              const idx = active.findIndex((a) => a.id === h.id);
+              listEl.appendChild(createHabitCard(h, today, last7, todayKey, idx, active.length));
+            });
+          }
+        }
+
+        const unschedWrap = $('unscheduled-wrap');
+        const unschedList = $('unscheduled-list');
+        unschedList.innerHTML = '';
+        if (!state.reorderMode && unscheduledToday.length > 0) {
+          unschedWrap.classList.remove('hidden');
+          $('unscheduled-count').textContent = String(unscheduledToday.length);
+          unscheduledToday.forEach((h) => {
+            const idx = active.findIndex((a) => a.id === h.id);
+            unschedList.appendChild(createHabitCard(h, today, last7, todayKey, idx, active.length));
+          });
+        } else {
+          unschedWrap.classList.add('hidden');
+        }
+      }
+
+      function openDetail(habitId) {
+        const now = new Date();
+        state.detailHabitId = habitId;
+        state.calYear = now.getFullYear();
+        state.calMonth = now.getMonth();
+        $('detail-backdrop').classList.remove('hidden');
+        renderDetail();
+      }
+
+      function renderDetail() {
+        const habit = state.habits.find((h) => h.id === state.detailHabitId);
+        if (!habit) {
+          $('detail-backdrop').classList.add('hidden');
+          state.detailHabitId = null;
+          return;
+        }
+        const today = new Date();
+        const todayKey = L.dayKey(today);
+        const doneSet = getDoneSet(habit.id);
+
+        $('detail-title').textContent = (habit.emoji || '✅') + ' ' + habit.name;
+        $('stat-current').textContent = String(L.currentStreak(habit, doneSet, today));
+        $('stat-best').textContent = String(L.bestStreak(habit, doneSet, today));
+        $('stat-rate').textContent = Math.round(L.completionRate(habit, doneSet, today, 30) * 100) + '%';
+
+        const monthDate = new Date(state.calYear, state.calMonth, 1, 12, 0, 0);
+        $('cal-month-label').textContent = monthDate.toLocaleDateString('id-ID', {
+          month: 'long',
+          year: 'numeric'
+        });
+
+        const grid = $('cal-grid');
+        grid.innerHTML = '';
+        for (const wd of WEEKDAYS) {
+          const head = document.createElement('div');
+          head.className = 'cal-head';
+          head.textContent = wd.label;
+          grid.appendChild(head);
+        }
+
+        const weeks = L.monthMatrix(state.calYear, state.calMonth);
+        for (const week of weeks) {
+          for (const d of week) {
+            if (!d) {
+              const pad = document.createElement('div');
+              pad.className = 'cal-cell empty';
+              grid.appendChild(pad);
+              continue;
+            }
+            const k = L.dayKey(d);
+            const isFuture = k > todayKey;
+            const sched = L.isScheduled(habit, d);
+            const done = doneSet.has(k);
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'cal-cell' + (done ? ' done' : '') + (!sched ? ' unscheduled' : '') + (isFuture ? ' future' : '');
+            cell.textContent = String(d.getDate());
+            cell.disabled = isFuture || !sched;
+            if (done) cell.style.backgroundColor = habit.color || '#22c55e';
+            cell.addEventListener('click', () => toggleCheckin(habit.id, k));
+            grid.appendChild(cell);
+          }
+        }
+      }
+
+      function renderFormPickers() {
+        const emojiWrap = $('emoji-picks');
+        emojiWrap.innerHTML = '';
+        for (const em of EMOJI_PRESETS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'emoji-pick';
+          btn.textContent = em;
+          btn.addEventListener('click', () => { $('habit-emoji-input').value = em; });
+          emojiWrap.appendChild(btn);
+        }
+
+        const colorWrap = $('color-picks');
+        colorWrap.innerHTML = '';
+        for (const col of COLOR_PRESETS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch' + (state.formColor === col ? ' selected' : '');
+          btn.style.backgroundColor = col;
+          btn.setAttribute('aria-label', 'Warna ' + col);
+          btn.addEventListener('click', () => {
+            state.formColor = col;
+            renderFormPickers();
+          });
+          colorWrap.appendChild(btn);
+        }
+
+        const dayWrap = $('weekday-picks');
+        dayWrap.innerHTML = '';
+        for (const wd of WEEKDAYS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'day-chip' + (state.formDays.has(wd.day) ? ' selected' : '');
+          btn.textContent = wd.label;
+          btn.addEventListener('click', () => {
+            if (state.formDays.has(wd.day)) {
+              if (state.formDays.size > 1) state.formDays.delete(wd.day);
+            } else {
+              state.formDays.add(wd.day);
+            }
+            renderFormPickers();
+          });
+          dayWrap.appendChild(btn);
+        }
+      }
+
+      function openEditModal(habit) {
+        state.editingHabitId = habit ? habit.id : null;
+        $('edit-title').textContent = habit ? 'Edit Habit' : 'Habit Baru';
+        $('habit-name-input').value = habit ? habit.name : '';
+        $('habit-emoji-input').value = habit ? (habit.emoji || '✅') : '✅';
+        state.formColor = habit ? (habit.color || COLOR_PRESETS[0]) : COLOR_PRESETS[0];
+        state.formDays = new Set(habit && Array.isArray(habit.days) ? habit.days : [0, 1, 2, 3, 4, 5, 6]);
+        renderFormPickers();
+        $('edit-backdrop').classList.remove('hidden');
+        $('habit-name-input').focus();
+      }
+
+      function renderArchivedMenu() {
+        $('account-email').textContent = state.user ? state.user.email : '-';
+        const list = $('archived-list');
+        list.innerHTML = '';
+        const archived = state.habits.filter((h) => h.archived);
+        if (archived.length === 0) {
+          const p = document.createElement('div');
+          p.className = 'muted';
+          p.textContent = 'Tidak ada habit yang diarsipkan.';
+          list.appendChild(p);
+          return;
+        }
+        for (const h of archived) {
+          const row = document.createElement('div');
+          row.className = 'archived-item';
+          const lbl = document.createElement('span');
+          lbl.textContent = (h.emoji || '✅') + ' ' + h.name;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-secondary';
+          btn.textContent = 'Pulihkan';
+          btn.addEventListener('click', async () => {
+            const { error } = await state.supabase.from('habits').update({ archived: false }).eq('id', h.id);
+            if (error) {
+              showToast('Gagal memulihkan habit.');
+              return;
+            }
+            await fetchAllData();
+          });
+          row.append(lbl, btn);
+          list.appendChild(row);
+        }
+      }
+
+      function wireEvents() {
+        $('tab-login').addEventListener('click', () => setAuthMode('login'));
+        $('tab-signup').addEventListener('click', () => setAuthMode('signup'));
+
+        $('auth-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = $('auth-email').value.trim();
+          const password = $('auth-password').value;
+          const submitBtn = $('auth-submit');
+          submitBtn.disabled = true;
+          setAuthMsg('');
+
+          try {
+            if (state.authMode === 'login') {
+              const { error } = await state.supabase.auth.signInWithPassword({ email, password });
+              if (error) setAuthMsg(translateAuthError(error), 'error');
+            } else {
+              const { data, error } = await state.supabase.auth.signUp({ email, password });
+              if (error) {
+                setAuthMsg(translateAuthError(error), 'error');
+              } else if (!data.session) {
+                setAuthMsg('Cek email untuk konfirmasi pendaftaran.', 'success');
+              }
+            }
+          } finally {
+            submitBtn.disabled = false;
+          }
+        });
+
+        $('reorder-btn').addEventListener('click', () => {
+          state.reorderMode = !state.reorderMode;
+          $('reorder-btn').classList.toggle('active', state.reorderMode);
+          renderMain();
+        });
+
+        $('menu-btn').addEventListener('click', () => {
+          renderArchivedMenu();
+          $('menu-backdrop').classList.remove('hidden');
+        });
+        $('menu-close').addEventListener('click', () => $('menu-backdrop').classList.add('hidden'));
+        $('menu-backdrop').addEventListener('click', (e) => {
+          if (e.target === $('menu-backdrop')) $('menu-backdrop').classList.add('hidden');
+        });
+
+        $('logout-btn').addEventListener('click', async () => {
+          $('menu-backdrop').classList.add('hidden');
+          await state.supabase.auth.signOut();
+        });
+
+        $('add-btn').addEventListener('click', () => openEditModal(null));
+        $('edit-close').addEventListener('click', () => $('edit-backdrop').classList.add('hidden'));
+        $('edit-backdrop').addEventListener('click', (e) => {
+          if (e.target === $('edit-backdrop')) $('edit-backdrop').classList.add('hidden');
+        });
+
+        $('edit-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = $('habit-name-input').value.trim();
+          const emoji = ($('habit-emoji-input').value.trim() || '✅').slice(0, 8);
+          const days = Array.from(state.formDays).sort((a, b) => a - b);
+          if (!name) return;
+
+          const saveBtn = $('edit-save');
+          saveBtn.disabled = true;
+
+          try {
+            if (state.editingHabitId) {
+              const { error } = await state.supabase
+                .from('habits')
+                .update({ name, emoji, color: state.formColor, days })
+                .eq('id', state.editingHabitId);
+              if (error) {
+                showToast('Gagal menyimpan perubahan.');
+                return;
+              }
+            } else {
+              const maxOrder = state.habits.reduce((m, h) => Math.max(m, h.sort_order || 0), -1);
+              const { error } = await state.supabase
+                .from('habits')
+                .insert({
+                  name,
+                  emoji,
+                  color: state.formColor,
+                  days,
+                  sort_order: maxOrder + 1
+                });
+              if (error) {
+                showToast('Gagal menambah habit.');
+                return;
+              }
+            }
+            $('edit-backdrop').classList.add('hidden');
+            await fetchAllData();
+          } finally {
+            saveBtn.disabled = false;
+          }
+        });
+
+        $('detail-close').addEventListener('click', () => {
+          $('detail-backdrop').classList.add('hidden');
+          state.detailHabitId = null;
+        });
+        $('detail-backdrop').addEventListener('click', (e) => {
+          if (e.target === $('detail-backdrop')) {
+            $('detail-backdrop').classList.add('hidden');
+            state.detailHabitId = null;
+          }
+        });
+        $('cal-prev').addEventListener('click', () => {
+          state.calMonth -= 1;
+          if (state.calMonth < 0) {
+            state.calMonth = 11;
+            state.calYear -= 1;
+          }
+          renderDetail();
+        });
+        $('cal-next').addEventListener('click', () => {
+          state.calMonth += 1;
+          if (state.calMonth > 11) {
+            state.calMonth = 0;
+            state.calYear += 1;
+          }
+          renderDetail();
+        });
+        $('detail-edit').addEventListener('click', () => {
+          const habit = state.habits.find((h) => h.id === state.detailHabitId);
+          $('detail-backdrop').classList.add('hidden');
+          state.detailHabitId = null;
+          if (habit) openEditModal(habit);
+        });
+        $('detail-archive').addEventListener('click', async () => {
+          const id = state.detailHabitId;
+          if (!id) return;
+          const { error } = await state.supabase.from('habits').update({ archived: true }).eq('id', id);
+          if (error) {
+            showToast('Gagal mengarsipkan habit.');
+            return;
+          }
+          $('detail-backdrop').classList.add('hidden');
+          state.detailHabitId = null;
+          await fetchAllData();
+          showToast('Habit diarsipkan.');
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && state.user) {
+            if (L.dayKey(new Date()) !== state.lastRenderDay) renderMain();
+            fetchAllData();
+          }
+        });
+        window.addEventListener('online', () => {
+          if (state.user) fetchAllData();
+        });
+        setInterval(() => {
+          if (state.user && L.dayKey(new Date()) !== state.lastRenderDay) {
+            renderMain();
+          }
+        }, 60000);
+      }
+
+      async function boot() {
+        if (!isConfigured()) {
+          showScreen('setup');
+          return;
+        }
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+          showToast('Gagal memuat SDK Supabase.');
+          return;
+        }
+
+        state.supabase = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+        wireEvents();
+
+        const { data } = await state.supabase.auth.getSession();
+        state.user = data && data.session ? data.session.user : null;
+        if (state.user) {
+          showScreen('main');
+          await fetchAllData();
+          subscribeRealtime();
+        } else {
+          showScreen('auth');
+        }
+
+        state.supabase.auth.onAuthStateChange(async (_event, session) => {
+          const nextUser = session ? session.user : null;
+          const changed = (nextUser && nextUser.id) !== (state.user && state.user.id);
+          state.user = nextUser;
+          if (state.user) {
+            showScreen('main');
+            if (changed) {
+              await fetchAllData();
+              subscribeRealtime();
+            }
+          } else {
+            state.habits = [];
+            state.doneMap = new Map();
+            if (state.realtimeChannel) {
+              state.supabase.removeChannel(state.realtimeChannel);
+              state.realtimeChannel = null;
+            }
+            showScreen('auth');
+          }
+        });
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
