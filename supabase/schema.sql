@@ -22,3 +22,5 @@ create policy "own habits" on public.habits for all using (user_id = auth.uid())
 create policy "own checkins" on public.checkins for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 alter table public.checkins replica identity full;
 alter publication supabase_realtime add table public.habits, public.checkins;
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.habits, public.checkins to authenticated;
