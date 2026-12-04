@@ -551,6 +551,30 @@
       background: var(--surface-2);
       border-radius: 12px;
     }
+    .archived-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .archived-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .habit-card.done-today { opacity: 0.76; }
+    .habit-card.done-today .habit-name {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .sync-offline {
+      color: #f59e0b;
+      font-weight: 600;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
 
     .toast {
       position: fixed;
@@ -720,6 +744,7 @@
         <span class="form-label">Habit diarsipkan</span>
         <div id="archived-list" class="habit-list"></div>
       </div>
+      <button type="button" id="backup-btn" class="btn-secondary" style="width:100%;">Unduh Backup (.json)</button>
       <button type="button" id="logout-btn" class="btn-danger">Keluar</button>
     </div>
   </div>
@@ -764,8 +789,95 @@
         formDays: new Set([0, 1, 2, 3, 4, 5, 6]),
         realtimeChannel: null,
         refetchTimer: null,
-        toastTimer: null
+        toastTimer: null,
+        initialLoaded: false,
+        isFetching: false,
+        realtimeConnected: false,
+        ignoringNextPop: false
       };
+
+      const MODAL_IDS = ['detail-backdrop', 'edit-backdrop', 'menu-backdrop'];
+
+      function cacheKey(uid) {
+        return 'ht_cache_v1_' + uid;
+      }
+
+      function saveLocalCache() {
+        if (!state.user) return;
+        try {
+          localStorage.setItem(cacheKey(state.user.id), L.serializeSnapshot(state.habits, state.doneMap));
+        } catch (_e) {}
+      }
+
+      function loadLocalCache(uid) {
+        try {
+          const raw = localStorage.getItem(cacheKey(uid));
+          const parsed = L.deserializeSnapshot(raw);
+          if (!parsed) return false;
+          state.habits = parsed.habits;
+          state.doneMap = parsed.doneMap;
+          state.initialLoaded = true;
+          return true;
+        } catch (_e) {
+          return false;
+        }
+      }
+
+      function clearLocalCache(uid) {
+        try {
+          localStorage.removeItem(cacheKey(uid));
+        } catch (_e) {}
+      }
+
+      function activeModalId() {
+        for (const id of MODAL_IDS) {
+          if (!$(id).classList.contains('hidden')) return id;
+        }
+        return null;
+      }
+
+      function openModalBackdrop(id) {
+        for (const mId of MODAL_IDS) {
+          if (mId !== id) {
+            $(mId).classList.add('hidden');
+            if (mId === 'detail-backdrop') state.detailHabitId = null;
+          }
+        }
+        $(id).classList.remove('hidden');
+        if (history.state && history.state.htModal) {
+          history.replaceState({ htModal: id }, '');
+        } else {
+          history.pushState({ htModal: id }, '');
+        }
+      }
+
+      function closeModalBackdrop(opts) {
+        for (const mId of MODAL_IDS) {
+          $(mId).classList.add('hidden');
+        }
+        state.detailHabitId = null;
+        if (!(opts && opts.fromPopState) && history.state && history.state.htModal) {
+          state.ignoringNextPop = true;
+          history.back();
+        }
+      }
+
+      function updateSyncStatus() {
+        const el = $('sync-status');
+        if (!navigator.onLine) {
+          el.textContent = 'Offline — menampilkan data terakhir';
+          el.className = 'muted sync-offline';
+        } else if (state.isFetching) {
+          el.textContent = 'Menyinkronkan…';
+          el.className = 'muted';
+        } else if (state.realtimeConnected) {
+          el.textContent = 'Tersinkronisasi otomatis';
+          el.className = 'muted';
+        } else {
+          el.textContent = 'Tersambung';
+          el.className = 'muted';
+        }
+      }
 
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -835,41 +947,51 @@
 
       async function fetchAllData() {
         if (!state.supabase || !state.user) return;
-        const since = new Date();
-        since.setDate(since.getDate() - 400);
-        const sinceKey = L.dayKey(since);
+        state.isFetching = true;
+        updateSyncStatus();
+        try {
+          const since = new Date();
+          since.setDate(since.getDate() - 400);
+          const sinceKey = L.dayKey(since);
 
-        const [habitsRes, checkinsRes] = await Promise.all([
-          state.supabase
-            .from('habits')
-            .select('*')
-            .order('sort_order', { ascending: true })
-            .order('created_at', { ascending: true }),
-          state.supabase
-            .from('checkins')
-            .select('habit_id, day')
-            .gte('day', sinceKey)
-        ]);
+          const [habitsRes, checkinsRes] = await Promise.all([
+            state.supabase
+              .from('habits')
+              .select('*')
+              .order('sort_order', { ascending: true })
+              .order('created_at', { ascending: true }),
+            state.supabase
+              .from('checkins')
+              .select('habit_id, day')
+              .gte('day', sinceKey)
+          ]);
 
-        if (habitsRes.error) {
-          showToast('Gagal memuat habit.');
-          return;
-        }
-        if (checkinsRes.error) {
-          showToast('Gagal memuat catatan check-in.');
-          return;
-        }
+          if (habitsRes.error) {
+            showToast('Gagal memuat habit.');
+            return;
+          }
+          if (checkinsRes.error) {
+            showToast('Gagal memuat catatan check-in.');
+            return;
+          }
 
-        state.habits = habitsRes.data || [];
-        const nextMap = new Map();
-        for (const row of checkinsRes.data || []) {
-          if (!nextMap.has(row.habit_id)) nextMap.set(row.habit_id, new Set());
-          nextMap.get(row.habit_id).add(row.day);
+          state.habits = habitsRes.data || [];
+          const nextMap = new Map();
+          for (const row of checkinsRes.data || []) {
+            if (!nextMap.has(row.habit_id)) nextMap.set(row.habit_id, new Set());
+            nextMap.get(row.habit_id).add(row.day);
+          }
+          state.doneMap = nextMap;
+          state.initialLoaded = true;
+          saveLocalCache();
+          renderMain();
+          if (state.detailHabitId) renderDetail();
+          if (!$('menu-backdrop').classList.contains('hidden')) renderArchivedMenu();
+        } finally {
+          state.isFetching = false;
+          state.initialLoaded = true;
+          updateSyncStatus();
         }
-        state.doneMap = nextMap;
-        renderMain();
-        if (state.detailHabitId) renderDetail();
-        if (!$('menu-backdrop').classList.contains('hidden')) renderArchivedMenu();
       }
 
       function scheduleRefetch() {
@@ -889,18 +1011,32 @@
           .on('postgres_changes', { event: '*', schema: 'public', table: 'checkins' }, scheduleRefetch)
           .subscribe((status) => {
             if (status === 'SUBSCRIBED') {
-              $('sync-status').textContent = 'Sinkronisasi realtime aktif';
+              state.realtimeConnected = true;
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+              state.realtimeConnected = false;
             }
+            updateSyncStatus();
           });
       }
 
       async function toggleCheckin(habitId, key) {
+        if (!navigator.onLine) {
+          showToast('Sedang offline. Periksa koneksi internet.');
+          return;
+        }
         const set = getDoneSet(habitId);
         const wasDone = set.has(key);
 
-        if (wasDone) set.delete(key);
-        else set.add(key);
+        if (wasDone) {
+          set.delete(key);
+        } else {
+          set.add(key);
+          if (navigator.vibrate) {
+            try { navigator.vibrate(12); } catch (_e) {}
+          }
+        }
 
+        saveLocalCache();
         renderMain();
         if (state.detailHabitId === habitId) renderDetail();
 
@@ -922,6 +1058,7 @@
         if (error) {
           if (wasDone) set.add(key);
           else set.delete(key);
+          saveLocalCache();
           renderMain();
           if (state.detailHabitId === habitId) renderDetail();
           showToast('Gagal menyimpan perubahan.');
@@ -940,6 +1077,7 @@
 
         copy.forEach((h, i) => { h.sort_order = i; });
         state.habits = copy.concat(state.habits.filter((h) => h.archived));
+        saveLocalCache();
         renderMain();
 
         const updates = copy.map((h, i) =>
@@ -957,9 +1095,11 @@
         const isDoneToday = doneSet.has(todayKey);
         const scheduledToday = L.isScheduled(habit, today);
         const streak = L.currentStreak(habit, doneSet, today);
+        const col = habit.color || '#22c55e';
+        const fg = L.contrastTextColor(col);
 
         const card = document.createElement('div');
-        card.className = 'card habit-card';
+        card.className = 'card habit-card' + (scheduledToday && isDoneToday ? ' done-today' : '');
 
         const top = document.createElement('div');
         top.className = 'habit-top';
@@ -1015,7 +1155,8 @@
           checkBtn.disabled = !scheduledToday;
           checkBtn.setAttribute('aria-label', 'Tandai ' + habit.name + ' hari ini');
           if (isDoneToday) {
-            checkBtn.style.backgroundColor = habit.color || '#22c55e';
+            checkBtn.style.backgroundColor = col;
+            checkBtn.style.color = fg;
             checkBtn.textContent = '✓';
           } else {
             checkBtn.textContent = scheduledToday ? '' : '–';
@@ -1034,7 +1175,10 @@
           cell.type = 'button';
           cell.className = 'day-cell' + (done ? ' done' : '') + (!sched ? ' unscheduled' : '') + (k === todayKey ? ' today' : '');
           cell.disabled = !sched;
-          if (done) cell.style.backgroundColor = habit.color || '#22c55e';
+          if (done) {
+            cell.style.backgroundColor = col;
+            cell.style.color = fg;
+          }
 
           const lbl = document.createElement('span');
           lbl.textContent = SHORT_DAY_LABELS[d.getDay()];
@@ -1078,7 +1222,9 @@
         if (active.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'card empty-state';
-          empty.textContent = 'Belum ada habit. Ketuk tombol + untuk mulai melacak kebiasaanmu.';
+          empty.textContent = state.initialLoaded
+            ? 'Belum ada habit. Ketuk tombol + untuk mulai melacak kebiasaanmu.'
+            : 'Memuat habit…';
           listEl.appendChild(empty);
         } else {
           const displayMain = state.reorderMode ? active : scheduledToday;
@@ -1115,20 +1261,21 @@
         state.detailHabitId = habitId;
         state.calYear = now.getFullYear();
         state.calMonth = now.getMonth();
-        $('detail-backdrop').classList.remove('hidden');
+        openModalBackdrop('detail-backdrop');
         renderDetail();
       }
 
       function renderDetail() {
         const habit = state.habits.find((h) => h.id === state.detailHabitId);
         if (!habit) {
-          $('detail-backdrop').classList.add('hidden');
-          state.detailHabitId = null;
+          closeModalBackdrop();
           return;
         }
         const today = new Date();
         const todayKey = L.dayKey(today);
         const doneSet = getDoneSet(habit.id);
+        const col = habit.color || '#22c55e';
+        const fg = L.contrastTextColor(col);
 
         $('detail-title').textContent = (habit.emoji || '✅') + ' ' + habit.name;
         $('stat-current').textContent = String(L.currentStreak(habit, doneSet, today));
@@ -1168,7 +1315,10 @@
             cell.className = 'cal-cell' + (done ? ' done' : '') + (!sched ? ' unscheduled' : '') + (isFuture ? ' future' : '');
             cell.textContent = String(d.getDate());
             cell.disabled = isFuture || !sched;
-            if (done) cell.style.backgroundColor = habit.color || '#22c55e';
+            if (done) {
+              cell.style.backgroundColor = col;
+              cell.style.color = fg;
+            }
             cell.addEventListener('click', () => toggleCheckin(habit.id, k));
             grid.appendChild(cell);
           }
@@ -1229,7 +1379,7 @@
         state.formColor = habit ? (habit.color || COLOR_PRESETS[0]) : COLOR_PRESETS[0];
         state.formDays = new Set(habit && Array.isArray(habit.days) ? habit.days : [0, 1, 2, 3, 4, 5, 6]);
         renderFormPickers();
-        $('edit-backdrop').classList.remove('hidden');
+        openModalBackdrop('edit-backdrop');
         $('habit-name-input').focus();
       }
 
@@ -1249,7 +1399,12 @@
           const row = document.createElement('div');
           row.className = 'archived-item';
           const lbl = document.createElement('span');
+          lbl.className = 'archived-name';
           lbl.textContent = (h.emoji || '✅') + ' ' + h.name;
+
+          const actions = document.createElement('div');
+          actions.className = 'archived-actions';
+
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'btn-secondary';
@@ -1262,7 +1417,40 @@
             }
             await fetchAllData();
           });
-          row.append(lbl, btn);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-danger';
+          delBtn.textContent = 'Hapus';
+          let armed = false;
+          let armTimer = null;
+          delBtn.addEventListener('click', async () => {
+            if (!armed) {
+              armed = true;
+              delBtn.textContent = 'Yakin?';
+              clearTimeout(armTimer);
+              armTimer = setTimeout(() => {
+                armed = false;
+                delBtn.textContent = 'Hapus';
+              }, 3000);
+              return;
+            }
+            clearTimeout(armTimer);
+            delBtn.disabled = true;
+            const { error } = await state.supabase.from('habits').delete().eq('id', h.id);
+            if (error) {
+              delBtn.disabled = false;
+              armed = false;
+              delBtn.textContent = 'Hapus';
+              showToast('Gagal menghapus habit.');
+              return;
+            }
+            await fetchAllData();
+            showToast('Habit dihapus permanen.');
+          });
+
+          actions.append(btn, delBtn);
+          row.append(lbl, actions);
           list.appendChild(row);
         }
       }
@@ -1304,22 +1492,38 @@
 
         $('menu-btn').addEventListener('click', () => {
           renderArchivedMenu();
-          $('menu-backdrop').classList.remove('hidden');
+          openModalBackdrop('menu-backdrop');
         });
-        $('menu-close').addEventListener('click', () => $('menu-backdrop').classList.add('hidden'));
+        $('menu-close').addEventListener('click', () => closeModalBackdrop());
         $('menu-backdrop').addEventListener('click', (e) => {
-          if (e.target === $('menu-backdrop')) $('menu-backdrop').classList.add('hidden');
+          if (e.target === $('menu-backdrop')) closeModalBackdrop();
+        });
+
+        $('backup-btn').addEventListener('click', () => {
+          const payload = L.buildBackupPayload(state.habits, state.doneMap, new Date().toISOString());
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'habit-tracker-backup-' + L.dayKey(new Date()) + '.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Backup berhasil diunduh.');
         });
 
         $('logout-btn').addEventListener('click', async () => {
-          $('menu-backdrop').classList.add('hidden');
+          if (state.user) clearLocalCache(state.user.id);
+          state.initialLoaded = false;
+          closeModalBackdrop();
           await state.supabase.auth.signOut();
         });
 
         $('add-btn').addEventListener('click', () => openEditModal(null));
-        $('edit-close').addEventListener('click', () => $('edit-backdrop').classList.add('hidden'));
+        $('edit-close').addEventListener('click', () => closeModalBackdrop());
         $('edit-backdrop').addEventListener('click', (e) => {
-          if (e.target === $('edit-backdrop')) $('edit-backdrop').classList.add('hidden');
+          if (e.target === $('edit-backdrop')) closeModalBackdrop();
         });
 
         $('edit-form').addEventListener('submit', async (e) => {
@@ -1358,22 +1562,16 @@
                 return;
               }
             }
-            $('edit-backdrop').classList.add('hidden');
+            closeModalBackdrop();
             await fetchAllData();
           } finally {
             saveBtn.disabled = false;
           }
         });
 
-        $('detail-close').addEventListener('click', () => {
-          $('detail-backdrop').classList.add('hidden');
-          state.detailHabitId = null;
-        });
+        $('detail-close').addEventListener('click', () => closeModalBackdrop());
         $('detail-backdrop').addEventListener('click', (e) => {
-          if (e.target === $('detail-backdrop')) {
-            $('detail-backdrop').classList.add('hidden');
-            state.detailHabitId = null;
-          }
+          if (e.target === $('detail-backdrop')) closeModalBackdrop();
         });
         $('cal-prev').addEventListener('click', () => {
           state.calMonth -= 1;
@@ -1393,8 +1591,6 @@
         });
         $('detail-edit').addEventListener('click', () => {
           const habit = state.habits.find((h) => h.id === state.detailHabitId);
-          $('detail-backdrop').classList.add('hidden');
-          state.detailHabitId = null;
           if (habit) openEditModal(habit);
         });
         $('detail-archive').addEventListener('click', async () => {
@@ -1405,10 +1601,20 @@
             showToast('Gagal mengarsipkan habit.');
             return;
           }
-          $('detail-backdrop').classList.add('hidden');
-          state.detailHabitId = null;
+          closeModalBackdrop();
           await fetchAllData();
           showToast('Habit diarsipkan.');
+        });
+
+        window.addEventListener('popstate', () => {
+          if (state.ignoringNextPop) {
+            state.ignoringNextPop = false;
+            return;
+          }
+          closeModalBackdrop({ fromPopState: true });
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && activeModalId()) closeModalBackdrop();
         });
 
         document.addEventListener('visibilitychange', () => {
@@ -1418,7 +1624,11 @@
           }
         });
         window.addEventListener('online', () => {
+          updateSyncStatus();
           if (state.user) fetchAllData();
+        });
+        window.addEventListener('offline', () => {
+          updateSyncStatus();
         });
         setInterval(() => {
           if (state.user && L.dayKey(new Date()) !== state.lastRenderDay) {
@@ -1443,7 +1653,10 @@
         const { data } = await state.supabase.auth.getSession();
         state.user = data && data.session ? data.session.user : null;
         if (state.user) {
+          loadLocalCache(state.user.id);
           showScreen('main');
+          renderMain();
+          updateSyncStatus();
           await fetchAllData();
           subscribeRealtime();
         } else {
@@ -1455,14 +1668,19 @@
           const changed = (nextUser && nextUser.id) !== (state.user && state.user.id);
           state.user = nextUser;
           if (state.user) {
+            if (changed) loadLocalCache(state.user.id);
             showScreen('main');
             if (changed) {
+              renderMain();
+              updateSyncStatus();
               await fetchAllData();
               subscribeRealtime();
             }
           } else {
             state.habits = [];
             state.doneMap = new Map();
+            state.initialLoaded = false;
+            state.realtimeConnected = false;
             if (state.realtimeChannel) {
               state.supabase.removeChannel(state.realtimeChannel);
               state.realtimeChannel = null;
