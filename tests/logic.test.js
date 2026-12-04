@@ -8,7 +8,11 @@ const {
   bestStreak,
   lastNDays,
   completionRate,
-  monthMatrix
+  monthMatrix,
+  contrastTextColor,
+  serializeSnapshot,
+  deserializeSnapshot,
+  buildBackupPayload
 } = require('../logic.js');
 
 test('dayKey formats local date without UTC shift', () => {
@@ -103,4 +107,47 @@ test('monthMatrix builds Monday-first weeks with null padding', () => {
   assert.equal(dayKey(weeks[0][1]), '2026-12-01');
   assert.equal(dayKey(weeks[4][3]), '2026-12-31');
   assert.equal(weeks[4][4], null);
+});
+
+test('contrastTextColor picks dark text for bright colors and white for dark colors', () => {
+  assert.equal(contrastTextColor('#eab308'), '#0f172a');
+  assert.equal(contrastTextColor('#22c55e'), '#0f172a');
+  assert.equal(contrastTextColor('#3b82f6'), '#ffffff');
+  assert.equal(contrastTextColor('#8b5cf6'), '#ffffff');
+  assert.equal(contrastTextColor(''), '#ffffff');
+});
+
+test('serializeSnapshot and deserializeSnapshot round-trip habits and doneMap safely', () => {
+  const habits = [{ id: 'h1', name: 'Baca' }, { id: 'h2', name: 'Lari' }];
+  const doneMap = new Map([
+    ['h1', new Set(['2026-12-04', '2026-12-02'])],
+    ['h2', new Set(['2026-12-03'])]
+  ]);
+  const raw = serializeSnapshot(habits, doneMap);
+  const parsed = deserializeSnapshot(raw);
+  assert.deepEqual(parsed.habits, habits);
+  assert.deepEqual(Array.from(parsed.doneMap.get('h1')), ['2026-12-02', '2026-12-04']);
+  assert.deepEqual(Array.from(parsed.doneMap.get('h2')), ['2026-12-03']);
+
+  assert.equal(deserializeSnapshot(null), null);
+  assert.equal(deserializeSnapshot('not-json'), null);
+  assert.equal(deserializeSnapshot('{"v":2,"habits":[]}'), null);
+  assert.equal(deserializeSnapshot('{}'), null);
+});
+
+test('buildBackupPayload flattens and sorts checkins with version and exported_at', () => {
+  const habits = [{ id: 'h2', name: 'Lari' }, { id: 'h1', name: 'Baca' }];
+  const doneMap = new Map([
+    ['h2', new Set(['2026-12-04', '2026-12-01'])],
+    ['h1', new Set(['2026-12-03'])]
+  ]);
+  const payload = buildBackupPayload(habits, doneMap, '2026-12-04T08:00:00.000Z');
+  assert.equal(payload.version, 1);
+  assert.equal(payload.exported_at, '2026-12-04T08:00:00.000Z');
+  assert.deepEqual(payload.habits, habits);
+  assert.deepEqual(payload.checkins, [
+    { habit_id: 'h1', day: '2026-12-03' },
+    { habit_id: 'h2', day: '2026-12-01' },
+    { habit_id: 'h2', day: '2026-12-04' }
+  ]);
 });

@@ -127,6 +127,87 @@
     return weeks;
   }
 
+  function contrastTextColor(hexColor) {
+    if (typeof hexColor !== 'string') return '#ffffff';
+    let hex = hexColor.trim();
+    if (!hex.startsWith('#')) return '#ffffff';
+    hex = hex.slice(1);
+    if (hex.length === 3) {
+      hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    }
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) return '#ffffff';
+    const r = parseInt(hex.slice(0, 2), 16) / 255;
+    const g = parseInt(hex.slice(2, 4), 16) / 255;
+    const b = parseInt(hex.slice(4, 6), 16) / 255;
+    const lin = (s) => (s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4));
+    const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    return L > 0.4 ? '#0f172a' : '#ffffff';
+  }
+
+  function serializeSnapshot(habits, doneMap) {
+    const checkins = {};
+    if (doneMap && typeof doneMap.forEach === 'function') {
+      doneMap.forEach((set, habitId) => {
+        if (set && typeof set[Symbol.iterator] === 'function') {
+          checkins[habitId] = Array.from(set).sort();
+        }
+      });
+    }
+    return JSON.stringify({
+      v: 1,
+      habits: Array.isArray(habits) ? habits : [],
+      checkins
+    });
+  }
+
+  function deserializeSnapshot(raw) {
+    if (typeof raw !== 'string' || !raw) return null;
+    try {
+      const obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object' || obj.v !== 1 || !Array.isArray(obj.habits)) {
+        return null;
+      }
+      const doneMap = new Map();
+      if (obj.checkins && typeof obj.checkins === 'object') {
+        for (const key of Object.keys(obj.checkins)) {
+          const val = obj.checkins[key];
+          if (Array.isArray(val)) {
+            doneMap.set(key, new Set(val));
+          }
+        }
+      }
+      return { habits: obj.habits, doneMap };
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function buildBackupPayload(habits, doneMap, exportedAt) {
+    const checkins = [];
+    if (doneMap && typeof doneMap.forEach === 'function') {
+      doneMap.forEach((set, habitId) => {
+        if (set && typeof set[Symbol.iterator] === 'function') {
+          for (const day of set) {
+            checkins.push({ habit_id: habitId, day });
+          }
+        }
+      });
+    }
+    checkins.sort((a, b) => {
+      if (a.habit_id < b.habit_id) return -1;
+      if (a.habit_id > b.habit_id) return 1;
+      if (a.day < b.day) return -1;
+      if (a.day > b.day) return 1;
+      return 0;
+    });
+    return {
+      version: 1,
+      exported_at: exportedAt || new Date().toISOString(),
+      habits: Array.isArray(habits) ? habits : [],
+      checkins
+    };
+  }
+
   const api = {
     dayKey,
     parseDayKey,
@@ -135,7 +216,11 @@
     bestStreak,
     lastNDays,
     completionRate,
-    monthMatrix
+    monthMatrix,
+    contrastTextColor,
+    serializeSnapshot,
+    deserializeSnapshot,
+    buildBackupPayload
   };
 
   if (typeof module !== 'undefined' && module.exports) {
