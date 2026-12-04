@@ -16,7 +16,7 @@ Dashboard pelacak kebiasaan harian ringan berbasis web (PWA) dengan sinkronisasi
 1. Buat project baru di [Supabase](https://supabase.com/).
 2. Buka **SQL Editor**, lalu jalankan seluruh isi file `supabase/schema.sql`.
 3. Buka **Authentication → URL Configuration**, atur **Site URL** menjadi URL GitHub Pages Anda (misalnya `https://syafrinh.github.io/habit-tracker/`).
-4. (Opsional) Untuk mempermudah pendaftaran pertama, matikan **Confirm email** di **Authentication → Providers → Email**.
+4. (Opsional) Untuk mempermudah pendaftaran pertama, buka **Authentication → Sign In / Providers → Email**: pastikan **Enable Email provider** tetap **ON**, matikan hanya **Confirm email**, lalu klik **Save**.
 5. Salin **Project URL** dan **anon / publishable key** ke `config.js`.
 
 ## Pasang di Android (PWA)
