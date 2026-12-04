@@ -1,4 +1,4 @@
-const CACHE = 'ht-v1';
+const CACHE = 'ht-v2';
 const SHELL = [
   './',
   './index.html',
